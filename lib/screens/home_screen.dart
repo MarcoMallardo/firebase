@@ -69,10 +69,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               backgroundColor: Colors.deepPurple,
               foregroundColor: Colors.white,
             ),
-            onPressed: () {
+            onPressed: () async {
+              final router = GoRouter.of(context);
               Navigator.of(dialogContext).pop();
-              ref.read(authProvider.notifier).logout();
-              context.go('/login');
+              await ref.read(authProvider.notifier).logout();
+              router.go('/login');
             },
             child: const Text('Cerrar Sesión'),
           ),

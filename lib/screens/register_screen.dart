@@ -18,6 +18,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _confirmPasswordController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -28,34 +29,42 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     super.dispose();
   }
 
-  void _handleRegister() {
-    if (_formKey.currentState!.validate()) {
-      final success = ref.read(authProvider.notifier).register(
-            name: _nameController.text,
-            email: _emailController.text,
-            password: _passwordController.text,
-          );
+  Future<void> _handleRegister() async {
+    if (!_formKey.currentState!.validate()) return;
 
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('¡Cuenta creada exitosamente! Bienvenido.'),
-            backgroundColor: Colors.green,
-            behavior: SnackBarBehavior.floating,
-          ),
+    // Se capturan antes del await: al crear la cuenta Firebase inicia sesión
+    // y el router puede salir de esta pantalla antes de que termine.
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    setState(() => _isLoading = true);
+
+    final success = await ref.read(authProvider.notifier).register(
+          name: _nameController.text,
+          email: _emailController.text,
+          password: _passwordController.text,
         );
-        context.go('/home');
-      } else {
-        final errorMsg = ref.read(authProvider).errorMessage ??
-            'Error al registrar el usuario';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMsg),
-            backgroundColor: Colors.redAccent,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
+
+    if (mounted) setState(() => _isLoading = false);
+
+    if (success) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('¡Cuenta creada exitosamente! Bienvenido.'),
+          backgroundColor: Colors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      router.go('/home');
+    } else {
+      final errorMsg = ref.read(authProvider).errorMessage ??
+          'Error al registrar el usuario';
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(errorMsg),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -212,7 +221,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                   // Botón Registrarse
                   ElevatedButton(
-                    onPressed: _handleRegister,
+                    onPressed: _isLoading ? null : _handleRegister,
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
@@ -221,10 +230,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       backgroundColor: Colors.deepPurple,
                       foregroundColor: Colors.white,
                     ),
-                    child: const Text(
-                      'Registrarse',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
+                    child: _isLoading
+                        ? const SizedBox(
+                            height: 20,
+                            width: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Registrarse',
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
                   ),
                   const SizedBox(height: 16),
 
